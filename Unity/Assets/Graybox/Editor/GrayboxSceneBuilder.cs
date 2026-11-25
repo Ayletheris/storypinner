@@ -9,10 +9,10 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 namespace Storypinner.EditorTools
 {
-    // Construieste scenele de graybox din ce scrie Blender/graybox.py:
-    //   Graybox.unity - Graybox.fbx, camera cu toate obiectele intr-un singur model
-    //   Room.unity    - RoomShell.fbx + cate o instanta din Models/ pentru fiecare obiect din layout.json
-    // Din meniul Storypinner, sau din linia de comanda cu -executeMethod.
+    // builds the graybox scenes from what Blender/graybox.py exports:
+    //   Graybox.unity - Graybox.fbx, the room with everything in one model
+    //   Room.unity    - RoomShell.fbx + one copy from Models/ for every object in layout.json
+    // run it from the Storypinner menu or from the command line with -executeMethod
     public static class GrayboxSceneBuilder
     {
         const string FbxPath = "Assets/Graybox/Graybox.fbx";
@@ -27,12 +27,18 @@ namespace Storypinner.EditorTools
         const string DustMaterialPath = "Assets/Graybox/MoonDust.mat";
         const string VolumetricMaterialPath = "Assets/Graybox/Rendering/VolumetricFog.mat";
         const string VolumetricShaderName = "Hidden/Storypinner/VolumetricFog";
-        // ce a ramas de la ceata veche facuta din particule / mesh (se sterge la build)
+        // leftovers from the old particle / mesh fog (deleted on build)
         static readonly string[] StaleFogAssets =
             { "Assets/Graybox/CornerFog.mat", "Assets/Graybox/MoonShaft.mat", "Assets/Graybox/MoonShaft.asset" };
         const string RigPrefabPath = "Assets/Samples/XR Interaction Toolkit/3.6.1/Starter Assets/Prefabs/XR Origin (XR Rig).prefab";
+        // the hands rig (xri Hands Interaction Demo, imported by HandsSetup). if its missing we use the controller one
+        const string HandsRigPrefabPath = "Assets/Samples/XR Interaction Toolkit/3.6.1/Hands Interaction Demo/Prefabs/XR Origin Hands (XR Rig).prefab";
         const string SimulatorPrefabPath = "Assets/Samples/XR Interaction Toolkit/3.6.1/XR Device Simulator/XR Device Simulator.prefab";
         const float EyeHeight = 1.6f;
+        const string CardMaterialPath = "Assets/Graybox/Cards/Card.mat";
+        const string CardShaderName = "Storypinner/Card";
+        const string OverlayMaterialPath = "Assets/Graybox/Intro/Overlay.mat";
+        const string OverlayShaderName = "Storypinner/Overlay";
         static readonly string[] Grabbable = { "Card_Text", "Card_Ghost", "Card_Image", "FileCard", "Book", "TagBubble", "PlusButton" };
 
         [MenuItem("Storypinner/Build Graybox Scene")]
@@ -89,8 +95,8 @@ namespace Storypinner.EditorTools
                 var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
                 go.name = item.name;
                 go.transform.SetParent(objects, false);
-                // Blender e Z-sus si dreptaci; FBX-ul ajunge in Unity ca (x, y, z) -> (-x, z, -y).
-                // Axa locala Z din Blender devine "sus" in Unity, iar -Y devine "inainte".
+                // blender is z-up and right handed, the fbx lands in unity as (x, y, z) -> (-x, z, -y)
+                // blender local z becomes "up" in unity and -y becomes "forward"
                 go.transform.SetPositionAndRotation(
                     ToUnity(item.position),
                     Quaternion.LookRotation(-ToUnity(item.axisY), ToUnity(item.axisZ)));
@@ -106,7 +112,7 @@ namespace Storypinner.EditorTools
             Debug.Log($"Room scene saved to {RoomScenePath}");
         }
 
-        // pentru pornirea editorului direct in scena: Unity.exe -projectPath ... -executeMethod ...OpenRoom
+        // to start the editor right in the scene: Unity.exe -projectPath ... -executeMethod ...OpenRoom
         public static void OpenRoom() => EditorSceneManager.OpenScene(RoomScenePath);
 
         [System.Serializable]
@@ -128,8 +134,8 @@ namespace Storypinner.EditorTools
 
         static Vector3 ToUnity(float[] v) => new Vector3(-v[0], v[2], -v[1]);
 
-        // FBX-ul nu aduce culorile in URP: materialele din Blender sunt legate pe importer
-        // de cate un URP Lit cu aceeasi culoare, pentru camera si pentru fiecare model din Models/
+        // the fbx doesnt bring colors into urp, so every blender material gets mapped on the importer
+        // to a urp lit material with the same color, for the room and for every model in Models/
         static void RemapAll()
         {
             RemapMaterials(FbxPath);
@@ -138,21 +144,21 @@ namespace Storypinner.EditorTools
                 RemapMaterials(AssetDatabase.GUIDToAssetPath(guid));
         }
 
-        // coliziuni pe tot, ca mainile si cardurile sa aiba de ce sa se loveasca la test
+        // colliders on everything so hands and cards have something to hit
         static void AddColliders(GameObject root)
         {
             foreach (var mf in root.GetComponentsInChildren<MeshFilter>())
                 mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
         }
 
-        // night mode: lumina rece a lunii prin fereastra, ambient albastru inchis, ceata
-        // albastra, lampa calda pe birou si veioza, o lumina cyan slaba pe peretele cu lantul
-        // de scene, plus bloom ca sa straluceasca firele, cardurile, luna si luminitele
+        // night mode: cold moonlight through the window, dark blue ambient, blue fog,
+        // a warm desk lamp, a weak cyan light on the scene chain wall,
+        // plus bloom so the strings, cards, moon and fairy lights glow
         static readonly Color NightFog = new Color(0.015f, 0.022f, 0.06f);
 
         static void AddLightsAndCamera(GameObject room)
         {
-            // cerul, luna si stelele sunt afara: nu au voie sa blocheze lumina lunii
+            // sky, moon and stars are outside, they must not block the moonlight
             foreach (var r in room.GetComponentsInChildren<Renderer>())
                 if (r.name.StartsWith("Sky_"))
                 {
@@ -166,47 +172,48 @@ namespace Storypinner.EditorTools
             moon.color = new Color(0.55f, 0.66f, 1f);
             moon.intensity = 1.2f;
             moon.shadows = LightShadows.Soft;
-            // din spatele ferestrei (nord, sus) spre covor, ca sa cada un dreptunghi de lumina pe podea
+            // from behind the window (north, up) towards the rug, so a rectangle of light lands on the floor
             var rug = Center(room, "Rug");
             var window = Center(room, "Window_Frame");
-            moon.transform.rotation = Quaternion.LookRotation((rug - (window + Vector3.up * 1.1f)).normalized);
+            // the beam hits the floor between window and rug, not on the player
+            var hit = Vector3.Lerp(new Vector3(window.x, rug.y, window.z), rug, 0.5f);
+            moon.transform.rotation = Quaternion.LookRotation((hit - (window + Vector3.up * 1.1f)).normalized);
 
-            AddPoint("Desk Lamp", Center(room, "DeskLamp_Bulb"), new Color(1f, 0.72f, 0.45f), 2.5f, 3.5f, true);
-            AddPoint("Night Light", Center(room, "NightLight_Bulb"), new Color(1f, 0.7f, 0.45f), 1.5f, 2.5f, false);
-            var chain = Center(room, "TextCard_Scene2");
-            AddPoint("Card Wall Glow", chain + new Vector3(0.8f * Mathf.Sign(rug.x - chain.x), 0.2f, 0f),
-                new Color(0.3f, 0.6f, 1f), 2.5f, 4f, false);
-            // lumina slaba si rece de la benzile LED de sub tavan, in doua puncte
-            var top = Center(room, "CeilingLamp") + Vector3.down * 0.3f;
-            AddPoint("Neon Fill A", top + Vector3.right * 2f, new Color(0.2f, 0.35f, 1f), 2f, 7f, false);
-            AddPoint("Neon Fill B", top + Vector3.left * 2f, new Color(0.2f, 0.35f, 1f), 2f, 7f, false);
-            AddPoint("Candle", Center(room, "CoffeeTable_Flame") + Vector3.up * 0.05f, new Color(1f, 0.65f, 0.35f), 0.8f, 1.5f, false);
+            AddPoint("Desk Lamp", Center(room, "DeskLamp_Bulb"), new Color(1f, 0.72f, 0.45f), 2.5f, 3.5f, false); // point light shadows = 6 extra renders, too expensive on quest
+            // weak cold light from the led strips under the ceiling, in two spots
 
             RenderSettings.skybox = null;
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.08f, 0.10f, 0.24f);
-            RenderSettings.ambientEquatorColor = new Color(0.05f, 0.06f, 0.15f);
-            RenderSettings.ambientGroundColor = new Color(0.02f, 0.03f, 0.07f);
-            // ceata clasica (doar dupa distanta) e oprita: o face shader-ul volumetric, in 3D
+            // almost black ambient, light only comes from the window and the lamp
+            RenderSettings.ambientSkyColor = new Color(0.025f, 0.03f, 0.07f);
+            RenderSettings.ambientEquatorColor = new Color(0.015f, 0.02f, 0.045f);
+            RenderSettings.ambientGroundColor = new Color(0.005f, 0.007f, 0.015f);
+            // normal distance fog is off, the volumetric shader does it in 3d
             RenderSettings.fog = false;
             RenderSettings.sun = moon;
             AddNightVolume();
             AddVolumetricFog(room);
             AddMoonDust(room, moon.transform.forward);
 
-            // rig-ul VR ca la laborator (XRI Starter Assets + Device Simulator), pe PlayerStart,
-            // cu fata spre lantul de scene. Fara sample-uri importate ramane o camera simpla la 1.6 m.
+            // the vr rig like in the lab (xri starter assets + device simulator), on PlayerStart,
+            // facing the window. without the samples its just a camera at 1.6 m
             var start = Center(room, "PlayerStart");
-            var target = Center(room, "TextCard_Scene2");
+            var target = Center(room, "Window_Frame");
             var floor = new Vector3(start.x, 0f, start.z);
             var facing = Quaternion.LookRotation(new Vector3(target.x - start.x, 0f, target.z - start.z));
-            var rigPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(RigPrefabPath);
+            AddSpawnIntro(floor, target);
+            new GameObject("Quest Perf").AddComponent<Storypinner.QuestPerf>();
+            new GameObject("Simulator Switch").AddComponent<Storypinner.SimulatorSwitch>();
+            AddCardBurst();
+            var rigPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(HandsRigPrefabPath)
+                ?? AssetDatabase.LoadAssetAtPath<GameObject>(RigPrefabPath);
             if (rigPrefab != null)
             {
                 var rig = (GameObject)PrefabUtility.InstantiatePrefab(rigPrefab);
                 rig.transform.SetPositionAndRotation(floor, facing);
                 foreach (var c in rig.GetComponentsInChildren<Camera>())
                     SetupCamera(c);
+                HandsOnly(rig);
                 var sim = AssetDatabase.LoadAssetAtPath<GameObject>(SimulatorPrefabPath);
                 if (sim != null)
                     PrefabUtility.InstantiatePrefab(sim);
@@ -217,6 +224,94 @@ namespace Storypinner.EditorTools
             cam.gameObject.AddComponent<AudioListener>();
             SetupCamera(cam);
             cam.transform.SetPositionAndRotation(floor + Vector3.up * EyeHeight, facing);
+        }
+
+        // the black start screen ("Nod to load in"), see Intro/SpawnIntro.cs
+        static void AddSpawnIntro(Vector3 spawn, Vector3 look)
+        {
+            var shader = Shader.Find(OverlayShaderName);
+            if (shader == null)
+            {
+                Debug.LogWarning($"Nu gasesc shader-ul {OverlayShaderName}, fara intro");
+                return;
+            }
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(OverlayMaterialPath);
+            if (mat == null)
+            {
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, OverlayMaterialPath);
+            }
+            mat.shader = shader;
+            EditorUtility.SetDirty(mat);
+            var intro = new GameObject("Spawn Intro").AddComponent<Storypinner.SpawnIntro>();
+            intro.overlay = mat;
+            intro.spawnPoint = spawn;
+            intro.lookPoint = look;
+        }
+
+        // hands only: the rig controllers are turned off and removed from XRInputModalityManager
+        // so it doesnt turn them back on when you pick them up
+        static void HandsOnly(GameObject rig)
+        {
+            var modality = rig.GetComponentInChildren<UnityEngine.XR.Interaction.Toolkit.Inputs.XRInputModalityManager>(true);
+            if (modality == null)
+                return;
+            foreach (var controller in new[] { modality.leftController, modality.rightController })
+                if (controller != null)
+                    controller.SetActive(false);
+            modality.leftController = null;
+            modality.rightController = null;
+        }
+
+        // the cards that come out when you clap, see Cards/CardBurst.cs
+        static void AddCardBurst()
+        {
+            var shader = Shader.Find(CardShaderName);
+            if (shader == null)
+            {
+                Debug.LogWarning($"Nu gasesc shader-ul {CardShaderName}, fara carduri");
+                return;
+            }
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(CardMaterialPath);
+            if (mat == null)
+            {
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, CardMaterialPath);
+            }
+            mat.shader = shader;
+            EditorUtility.SetDirty(mat);
+            var burst = new GameObject("Card Burst").AddComponent<Storypinner.CardBurst>();
+            burst.cardMaterial = mat;
+            burst.labelMaterial = AssetDatabase.LoadAssetAtPath<Material>(OverlayMaterialPath);
+            var ray = new GameObject("Pinch Ray").AddComponent<Storypinner.PinchRay>();
+            ray.dotMaterial = mat;
+            var lineShader = Shader.Find("Storypinner/Line");
+            if (lineShader != null)
+            {
+                const string linePath = "Assets/Graybox/Cards/Line.mat";
+                var lineMat = AssetDatabase.LoadAssetAtPath<Material>(linePath);
+                if (lineMat == null)
+                {
+                    lineMat = new Material(lineShader);
+                    AssetDatabase.CreateAsset(lineMat, linePath);
+                }
+                lineMat.shader = lineShader;
+                EditorUtility.SetDirty(lineMat);
+                ray.lineMaterial = lineMat;
+            }
+            var bar = new GameObject("Hand Bar").AddComponent<Storypinner.HandBar>();
+            bar.burst = burst;
+            bar.material = mat;
+            var boards = new GameObject("Board Panel").AddComponent<Storypinner.BoardPanel>();
+            var details = new GameObject("Card Details").AddComponent<Storypinner.CardDetails>();
+            details.burst = burst;
+            details.material = mat;
+            details.textMaterial = burst.labelMaterial;
+            burst.details = details;
+            boards.burst = burst;
+            boards.bar = bar;
+            boards.material = mat;
+            boards.textMaterial = burst.labelMaterial;
         }
 
         static void AddPoint(string name, Vector3 pos, Color color, float intensity, float range, bool shadows)
@@ -238,7 +333,7 @@ namespace Storypinner.EditorTools
             c.GetUniversalAdditionalCameraData().renderPostProcessing = true;
         }
 
-        // volum global: bloom (pentru tot ce are emisie), tonemapping si o vigneta albastra slaba
+        // global volume: bloom (for everything emissive), tonemapping and a weak blue vignette
         static void AddNightVolume()
         {
             if (AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumePath) != null)
@@ -270,8 +365,8 @@ namespace Storypinner.EditorTools
             volume.sharedProfile = profile;
         }
 
-        // obiectele mici se pot prinde cu controller-ul si raman unde le lasi (fara gravitatie),
-        // ca la testul de scara sa le poti tine in mana si lipi de perete
+        // small objects can be grabbed and stay where you leave them (no gravity),
+        // so for the scale test you can hold them and stick them on the wall
         static void MakeGrabbable(GameObject go)
         {
             foreach (var mc in go.GetComponentsInChildren<MeshCollider>())
@@ -287,7 +382,7 @@ namespace Storypinner.EditorTools
             grab.throwOnDetach = false;
         }
 
-        // aceleasi culori ca in Blender/graybox.py (COLORS, EMISSION) - night mode
+        // same colors as Blender/graybox.py (COLORS, EMISSION), night mode
         static readonly Dictionary<string, Color> Colors = new Dictionary<string, Color>
         {
             { "Wall", new Color(0.05f, 0.07f, 0.15f) },
@@ -310,7 +405,7 @@ namespace Storypinner.EditorTools
             { "Marker", new Color(0.25f, 0.85f, 0.75f) },
         };
 
-        // cat de tare lumineaza materialul singur (HDR; peste pragul de bloom = straluceste)
+        // how much the material glows by itself (hdr, over the bloom threshold = it glows)
         static readonly Dictionary<string, float> Emission = new Dictionary<string, float>
         {
             { "Neon", 2.5f }, { "Sky", 0.6f }, { "Moon", 4f }, { "Glow", 4f }, { "Screen", 1.6f },
@@ -345,7 +440,7 @@ namespace Storypinner.EditorTools
             }
             if (color.a < 1f)
             {
-                // cardurile fantoma (drumurile propuse) sunt semitransparente
+                // ghost cards (suggested paths) are half transparent
                 mat.SetFloat("_Surface", 1f);
                 mat.SetFloat("_Blend", 0f);
                 mat.SetOverrideTag("RenderType", "Transparent");
@@ -377,10 +472,10 @@ namespace Storypinner.EditorTools
             importer.SaveAndReimport();
         }
 
-        // ceata volumetrica: un shader (Rendering/VolumetricFog.shader) care, pentru fiecare pixel,
-        // merge prin camera pas cu pas si aduna ceata + lumina. Razele lunii vin din shadow map, deci
-        // sunt taiate de rama ferestrei si se vad din orice unghi. Shader-ul e desenat de un renderer
-        // feature (VolumetricFogFeature) pus pe toate renderer-ele URP din proiect.
+        // volumetric fog: a shader (Rendering/VolumetricFog.shader) that for every pixel
+        // walks through the room step by step and adds up fog + light. moon rays come from the shadow map,
+        // so the window frame cuts them and they look right from any angle. the shader is drawn by a renderer
+        // feature (VolumetricFogFeature) added to every urp renderer in the project
         static void AddVolumetricFog(GameObject room)
         {
             foreach (var path in StaleFogAssets)
@@ -407,32 +502,37 @@ namespace Storypinner.EditorTools
             }
             mat.shader = shader;
 
-            const float roomHeight = 3.4f; // ROOM_H din graybox.py
+            var ceiling = FindBounds(room, "Ceiling");
+            float roomHeight = ceiling.size != Vector3.zero ? ceiling.min.y - floor.max.y : 4.5f; // ROOM_H from graybox.py
             var wallsMin = new Vector3(floor.min.x, floor.max.y, floor.min.z);
             var wallsMax = new Vector3(floor.max.x, floor.max.y + roomHeight, floor.max.z);
             mat.SetVector("_RoomMin", wallsMin);
             mat.SetVector("_RoomMax", wallsMax);
-            // rgb = lumina albastra slaba pe care o are ceata peste tot, a = densitatea de baza (pe metru)
-            mat.SetVector("_FogColor", new Vector4(0.03f, 0.05f, 0.15f, 0.045f));
-            // colturile: cat de deasa e ceata acolo si pe ce raza; jos langa podea: densitate si inaltime
-            mat.SetVector("_CornerParams", new Vector4(0.8f, 1.3f, 0.3f, 0.45f));
-            // luna: putere, cat de mult imprastie inainte (raza straluceste cand te uiti spre fereastra),
-            // extinctie, distanta maxima de mers
-            mat.SetVector("_MoonParams", new Vector4(7f, 0.6f, 1f, 16f));
-            // banda albastra de sub tavan (LED-urile)
-            mat.SetVector("_NeonColor", new Vector4(0.06f, 0.14f, 0.5f, 0.55f));
+            // rgb = weak blue light the fog has everywhere, a = base density (per meter)
+            mat.SetVector("_FogColor", new Vector4(0.007f, 0.012f, 0.04f, 0.035f));
+            // corners: how thick the fog is there and how far it reaches. near the floor: density and height
+            mat.SetVector("_CornerParams", new Vector4(0f, 6f, 0.3f, 0.6f)); // no corner fog, it looked like diagonal walls
+            // moon: strength, how much it scatters forward (the beam glows when you look at the window),
+            // extinction, max march distance
+            mat.SetVector("_MoonParams", new Vector4(4.5f, 0.6f, 1f, 40f));
+            // no led strips under the ceiling, the blue band in the fog is off
+            mat.SetVector("_NeonColor", new Vector4(0f, 0f, 0f, 0.55f));
             mat.SetVector("_NoiseParams", new Vector4(0.7f, 0.65f, 0.12f, 0f));
 
-            // 4 lampi care coloreaza ceata in jurul lor (fara umbre, doar halou)
+            // lamps that tint the fog around them (no shadows, just a halo). the shader has 4 slots,
+            // unused ones keep radius 0
             var glows = new (string name, Color color, float range)[]
             {
                 ("Desk Lamp", new Color(1f, 0.62f, 0.32f) * 0.9f, 1.6f),
-                ("Night Light", new Color(1f, 0.6f, 0.3f) * 0.6f, 1.2f),
-                ("Card Wall Glow", new Color(0.25f, 0.55f, 1f) * 0.5f, 2.2f),
-                ("Candle", new Color(1f, 0.55f, 0.25f) * 0.5f, 0.8f),
             };
             for (int i = 0; i < 4; i++)
             {
+                if (i >= glows.Length)
+                {
+                    mat.SetVector($"_P{i}", Vector4.zero);
+                    mat.SetVector($"_C{i}", Color.black);
+                    continue;
+                }
                 var light = GameObject.Find(glows[i].name);
                 var p = light != null ? light.transform.position : Vector3.zero;
                 mat.SetVector($"_P{i}", new Vector4(p.x, p.y, p.z, light != null ? glows[i].range : 0f));
@@ -443,7 +543,7 @@ namespace Storypinner.EditorTools
             InstallFogFeature(mat);
         }
 
-        // pune VolumetricFogFeature pe fiecare renderer URP (PC si Mobile), o singura data
+        // adds VolumetricFogFeature to every urp renderer (pc and mobile), only once
         static void InstallFogFeature(Material mat)
         {
             foreach (var guid in AssetDatabase.FindAssets("t:UniversalRendererData"))
@@ -471,7 +571,7 @@ namespace Storypinner.EditorTools
                     so.ApplyModifiedPropertiesWithoutUndo();
                 }
                 feature.material = mat;
-                feature.passEvent = RenderPassEvent.BeforeRenderingPostProcessing;
+                feature.passEvent = RenderPassEvent.BeforeRenderingTransparents; // before cards and ui so the fog doesnt cover them
                 feature.SetActive(true);
                 feature.Create();
                 EditorUtility.SetDirty(feature);
@@ -489,7 +589,7 @@ namespace Storypinner.EditorTools
             return default;
         }
 
-        // praf fin care pluteste in raza lunii (particule mici aditive). Raza in sine e in ceata volumetrica.
+        // fine dust floating in the moon beam (small additive particles). the beam itself is in the volumetric fog
         static void AddMoonDust(GameObject room, Vector3 dir)
         {
             var win = FindBounds(room, "Window_Frame");
@@ -540,7 +640,7 @@ namespace Storypinner.EditorTools
             ps.Play();
         }
 
-        // textura moale (pata rotunda care se stinge spre margini) + material URP Particles/Unlit transparent
+        // soft texture (round blob that fades to the edges) + a transparent urp Particles/Unlit material
         static Material FogMaterial(string path, bool additive)
         {
             var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(FogTexturePath);
@@ -554,7 +654,7 @@ namespace Storypinner.EditorTools
                     {
                         float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
                         float d = Mathf.Clamp01(Mathf.Sqrt(dx * dx + dy * dy));
-                        // putin zgomot ca sa nu para un cerc perfect
+                        // a bit of noise so it isnt a perfect circle
                         float wobble = 0.85f + 0.15f * Mathf.PerlinNoise(x * 0.06f, y * 0.06f);
                         float a = Mathf.Pow(1f - Mathf.SmoothStep(0f, 1f, d), 2f) * wobble;
                         px[y * n + x] = new Color(1f, 1f, 1f, a);
@@ -573,12 +673,12 @@ namespace Storypinner.EditorTools
             mat.SetTexture("_BaseMap", tex);
             mat.SetColor("_BaseColor", Color.white);
             mat.SetFloat("_Surface", 1f);
-            // aditiv = lumina (raza lunii, praful); alpha = ceata care acopera
+            // additive = light (moon beam, dust), alpha = fog that covers things
             mat.SetFloat("_Blend", additive ? 2f : 0f);
             mat.SetOverrideTag("RenderType", "Transparent");
             mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
             mat.SetInt("_DstBlend", (int)(additive ? UnityEngine.Rendering.BlendMode.One : UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha));
-            mat.SetFloat("_Cull", 0f); // raza se vede si din interior
+            mat.SetFloat("_Cull", 0f); // the beam is visible from inside too
             mat.SetInt("_ZWrite", 0);
             mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             mat.renderQueue = (int)RenderQueue.Transparent;
@@ -589,7 +689,7 @@ namespace Storypinner.EditorTools
 
         static Vector3 Center(GameObject root, string child)
         {
-            // dupa numele obiectului, nu al mesh-ului: in Room.unity mesh-ul e copilul instantei
+            // by object name, not mesh name: in Room.unity the mesh is a child of the instance
             foreach (var t in root.GetComponentsInChildren<Transform>())
                 if (t.name == child && t.GetComponentInChildren<Renderer>() is Renderer r)
                     return r.bounds.center;

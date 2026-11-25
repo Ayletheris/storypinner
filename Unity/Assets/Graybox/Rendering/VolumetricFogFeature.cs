@@ -5,14 +5,14 @@ using UnityEngine.Rendering.Universal;
 
 namespace Storypinner.Rendering
 {
-    // Renderer feature URP care deseneaza ceata volumetrica (VolumetricFog.shader) peste imagine,
-    // inainte de post-processing (ca bloom-ul sa prinda si razele lunii).
-    // Pasul declara toate texturile globale (shadow map-ul lunii) si depth-ul camerei,
-    // ca Render Graph sa le tina valide pana aici.
+    // urp renderer feature that draws the volumetric fog (VolumetricFog.shader) over the image,
+    // before the transparent stuff, so it doesnt cover the cards and the ui (and bloom still catches the moon rays)
+    // the pass asks for all global textures (the moon shadow map) and the camera depth
+    // so render graph keeps them alive until here
     public class VolumetricFogFeature : ScriptableRendererFeature
     {
         public Material material;
-        public RenderPassEvent passEvent = RenderPassEvent.BeforeRenderingPostProcessing;
+        public RenderPassEvent passEvent = RenderPassEvent.BeforeRenderingTransparents; // before cards and ui so the fog isnt drawn over them
 
         FogPass pass;
 
@@ -24,6 +24,9 @@ namespace Storypinner.Rendering
         public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)
         {
             if (material == null)
+                return;
+            // not on the quest: a full screen raymarch plus a depth copy per eye made it laggy
+            if (Application.isMobilePlatform)
                 return;
             var type = renderingData.cameraData.cameraType;
             if (type == CameraType.Preview || type == CameraType.Reflection)

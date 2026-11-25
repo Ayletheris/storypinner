@@ -69,4 +69,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Storypinner.Rendering.VolumetricFogFeature
   m_Active: 1
   material: {fileID: 2100000, guid: 66a72d572de37614aabf9a2395ced235, type: 2}
-  passEvent: 550
+  passEvent: 450

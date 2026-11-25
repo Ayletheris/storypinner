@@ -1,4 +1,4 @@
-"""Deseneaza storyboard-ul (schite) pentru documentul de la Tema 5.
+"""draws the storyboard sketches for the homework 5 document.
 
 python -I docs/tools/storyboard.py  ->  docs/storyboard/*.png
 """
@@ -35,7 +35,7 @@ def jitter(p, a=1.6):
 
 
 def line(d, a, b, col=INK, w=3, passes=2):
-    # linie trasa de mana: doua treceri usor diferite, impartite in segmente
+    # hand drawn line: two slightly different passes, split into segments
     for _ in range(passes):
         n = max(2, int(math.dist(a, b) / 40))
         pts = [jitter((a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n)) for i in range(n + 1)]
@@ -94,7 +94,7 @@ def text_card(d, x, y, w=90, h=120, title="", fill=(255, 255, 252), col=INK, row
 def image_card(d, x, y, w=110, h=85, col=INK, fill=(255, 255, 252)):
     rect(d, x, y, w, h, col, 3, fill)
     rect(d, x + 6, y + 6, w - 12, h - 12, col, 2)
-    # munte + soare: semnul pentru "imagine"
+    # mountain + sun: the "image" sign
     line(d, (x + 10, y + h - 12), (x + w * 0.4, y + h * 0.4), col, 2, 1)
     line(d, (x + w * 0.4, y + h * 0.4), (x + w * 0.6, y + h * 0.65), col, 2, 1)
     line(d, (x + w * 0.6, y + h * 0.65), (x + w * 0.75, y + h * 0.5), col, 2, 1)
@@ -103,7 +103,7 @@ def image_card(d, x, y, w=110, h=85, col=INK, fill=(255, 255, 252)):
 
 
 def hand(d, x, y, pinch=True, flip=False, col=INK):
-    # mana vazuta din spate, simplificata: palma + degete; pinch = aratator si degetul mare lipite
+    # hand seen from the back, simplified: palm + fingers. pinch = index and thumb touching
     s = -1 if flip else 1
     poly(d, [(x - 34 * s, y + 70), (x - 30 * s, y + 20), (x + 26 * s, y + 18), (x + 34 * s, y + 70)], col, 3,
          fill=(236, 226, 214))
@@ -120,12 +120,12 @@ def hand(d, x, y, pinch=True, flip=False, col=INK):
 
 
 def room(d, back=(170, 90, 790, 470)):
-    # camera vazuta din fata: perete din spate + podea + tavan in perspectiva
+    # room seen from the front: back wall + floor + ceiling in perspective
     x0, y0, x1, y1 = back
     poly(d, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], SOFT, 2, fill=(244, 238, 226))
     for a, b in (((0, 0), (x0, y0)), ((W, 0), (x1, y0)), ((0, H), (x0, y1)), ((W, H), (x1, y1))):
         line(d, a, b, SOFT, 2, 1)
-    # fereastra si usa, ca repere de scara
+    # window and door, to show the scale
     rect(d, x1 - 150, y0 + 60, 110, 140, SOFT, 2)
     line(d, (x1 - 95, y0 + 60), (x1 - 95, y0 + 200), SOFT, 2, 1)
 
@@ -157,7 +157,7 @@ def arrow(d, a, b, col=BLUE, w=2):
         line(d, b, (b[0] + 14 * math.cos(ang + da), b[1] + 14 * math.sin(ang + da)), col, w, 1)
 
 
-# ---------- cadrele ----------
+# ---------- the frames ----------
 
 def f01():
     img, d = frame(1, "", "")
@@ -176,12 +176,12 @@ def f01():
 def f02():
     img, d = frame(2, "", "")
     room(d)
-    # raftul cu sertare
+    # the shelf with drawers
     rect(d, 220, 230, 230, 240, INK, 3, fill=(226, 208, 182))
     for i, lbl in enumerate(("Imagini  42", "Texte  17", "Carti  2")):
         rect(d, 235, 245 + i * 72, 200, 60, INK, 2)
         text(d, (335, 275 + i * 72), lbl, 18, INK, False, "mm")
-    # sertar deschis, fisa trasa afara
+    # open drawer, card pulled out
     image_card(d, 520, 170, 140, 105, OCHRE)
     curve(d, (440, 270), (480, 200), (515, 215), BLUE, 2, dash=True)
     hand(d, 640, 270)
@@ -195,7 +195,7 @@ def f03():
     room(d)
     image_card(d, 300, 160, 130, 100)
     text_card(d, 460, 150, 100, 130, "Cap. 3")
-    # card in mana, umbra pe perete
+    # card in hand, shadow on the wall
     rect(d, 590, 215, 120, 95, GHOST, 2)
     image_card(d, 610, 240, 120, 92, OCHRE)
     hand(d, 735, 330)
@@ -228,7 +228,7 @@ def f05():
         text_card(d, x, 160, 95, 125, f"Scena {i + 1}", fill=(255, 246, 225), col=OCHRE)
     curve(d, (305, 222), (330, 210), (350, 222), OCHRE, 4)
     curve(d, (445, 222), (470, 210), (490, 222), OCHRE, 4)
-    # dropdown langa capatul lantului
+    # dropdown next to the end of the chain
     rect(d, 610, 150, 230, 230, INK, 3, fill=(255, 253, 246))
     text(d, (625, 160), "Ce face AI-ul?", 18, INK, True)
     items = ("Continua textul", "Scoate idei", "Scrie dialogul *", "Fa-l mai intunecat *", "+ prompt nou")
@@ -283,7 +283,7 @@ def f08():
     curve(d, (370, 270), (400, 260), (430, 270), OCHRE, 4)
     text_card(d, 430, 205, 120, 130, "B. Scrisoarea", fill=(255, 246, 225), col=OCHRE)
     hand(d, 520, 360)
-    # ramura aruncata
+    # the thrown away branch
     text_card(d, 650, 150, 120, 90, "A.", fill=(246, 243, 236), col=GHOST, rows=3)
     hand(d, 820, 210, pinch=False, flip=True)
     arrow(d, (780, 200), (860, 160))
@@ -314,7 +314,7 @@ def f09():
 def f10():
     img, d = frame(10, "", "")
     room(d)
-    # cartea deschisa pe birou si scenele scoase din ea
+    # open book on the desk and the scenes pulled out of it
     poly(d, [(170, 420), (260, 400), (350, 420), (350, 450), (260, 432), (170, 450)], INK, 3, fill=(255, 250, 238))
     line(d, (260, 400), (260, 432), INK, 2, 1)
     xs = (300, 410, 520, 630, 740)
@@ -329,16 +329,16 @@ def f10():
 
 
 def plan():
-    # vedere de sus a camerei, cu dimensiuni: referinta pentru graybox
+    # top view of the room with sizes, reference for the graybox
     img = Image.new("RGB", (W, H), PAPER)
     d = ImageDraw.Draw(img)
-    s = 120  # px pe metru
+    s = 120  # px per meter
     ox, oy = 150, 80
     rw, rd = 4.0, 3.2
     rect(d, ox, oy, rw * s, rd * s, INK, 4)
     text(d, (ox + rw * s / 2, oy - 30), "4.00 m", 18, BLUE, False, "ma")
     text(d, (ox - 70, oy + rd * s / 2), "3.20 m", 18, BLUE, False, "lm")
-    # fereastra pe peretele de sus, usa jos-dreapta
+    # window on the top wall, door bottom right
     line(d, (ox + 1.4 * s, oy), (ox + 2.6 * s, oy), BLUE, 8, 1)
     text(d, (ox + 2.0 * s, oy + 10), "fereastra", 15, BLUE, False, "ma")
     curve(d, (ox + 3.1 * s, oy + rd * s), (ox + 3.1 * s, oy + rd * s - 0.85 * s), (ox + 3.95 * s, oy + rd * s), SOFT, 2)
@@ -354,7 +354,7 @@ def plan():
         text(d, (ox + (x + w / 2) * s, oy + (y + h / 2) * s), lbl, 13, INK, False, "mm")
     circle(d, (ox + 2.0 * s, oy + 0.95 * s), 0.25 * s, INK, 2)
     text(d, (ox + 2.0 * s, oy + 0.95 * s), "scaun", 13, INK, False, "mm")
-    # zona de joc
+    # play area
     rect(d, ox + 1.2 * s, oy + 1.3 * s, 2.0 * s, 1.6 * s, OCHRE, 2)
     text(d, (ox + 2.2 * s, oy + 2.1 * s), "zona libera\n2.0 x 1.6 m\n(guardian)", 15, OCHRE, False, "mm")
     note(d, (660, 90), "inaltime 2.60 m\nfereastra: 1.2 x 1.4 m, la 0.9 m\nusa: 0.85 x 2.05 m\n\ncarduri pe peretele\nde sus si cel din dreapta,\nintre 0.9 si 2.0 m\n\n(dimensiuni de verificat\ncu ruleta)", size=16)

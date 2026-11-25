@@ -1,0 +1,4 @@
+# local only: decks, slide pictures (third party images), notes about the pc server
+docs/*.pptx
+docs/slides_pics/
+docs/softshape_api_brief.md

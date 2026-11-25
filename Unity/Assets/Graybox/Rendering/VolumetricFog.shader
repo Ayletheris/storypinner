@@ -1,10 +1,10 @@
-// Ceata volumetrica pentru camera Storypinner (night mode).
-// Pentru fiecare pixel merge pe raza de la camera pana la suprafata (raymarching) si aduna lumina:
-//  - densitatea e 3D: mai deasa in colturile camerei si langa podea, cu zgomot care se misca incet
-//  - lumina lunii vine din shadow map-ul luminii directionale, deci razele de la fereastra sunt reale
-//    (taiate de rama, perdele, birou) si se vad din orice unghi, in ambii ochi in VR
-//  - benzile LED de sub tavan si cateva lampi (fara umbre) coloreaza si ele ceata
-// Rezultatul se compune peste imagine cu Blend One SrcAlpha: rgb = lumina din ceata, a = cat trece prin ea.
+// volumetric fog for the storypinner room (night mode)
+// for every pixel it walks along the ray from the camera to the surface (raymarching) and adds up light:
+//  - density is 3d: thicker in the room corners and near the floor, with slowly moving noise
+//  - moonlight comes from the directional light shadow map, so the window rays are real
+//    (cut by the frame, curtains, desk) and look right from any angle, in both eyes
+//  - the led strips under the ceiling and a few lamps (no shadows) tint the fog too
+// result goes over the image with Blend One SrcAlpha: rgb = fog light, a = how much gets through
 Shader "Hidden/Storypinner/VolumetricFog"
 {
     Properties
@@ -46,10 +46,16 @@ Shader "Hidden/Storypinner/VolumetricFog"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Random.hlsl"
             #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
 
+            // way fewer steps on quest (mobile): the fog covers the whole screen, for each eye
+            #if defined(SHADER_API_MOBILE)
+            #define STEPS 10
+            #else
             #define STEPS 48
+            #endif
 
             float4 _RoomMin, _RoomMax, _FogColor, _CornerParams, _MoonParams, _NeonColor, _NoiseParams;
             float4 _P0, _P1, _P2, _P3, _C0, _C1, _C2, _C3;
+            float _FogHide; // global, 0 = normal fog, 1 = hidden
 
             float Hash(float3 p)
             {
@@ -70,11 +76,11 @@ Shader "Hidden/Storypinner/VolumetricFog"
                          lerp(Hash(i + float3(0, 1, 1)), Hash(i + float3(1, 1, 1)), f.x), f.y), f.z);
             }
 
-            // cata ceata e intr-un punct din camera
+            // how much fog there is at a point in the room
             float Density(float3 p)
             {
                 if (any(p < _RoomMin.xyz) || any(p > _RoomMax.xyz))
-                    return 0.0; // afara (dincolo de fereastra) nu e ceata
+                    return 0.0; // no fog outside (past the window)
                 float dx = min(p.x - _RoomMin.x, _RoomMax.x - p.x);
                 float dz = min(p.z - _RoomMin.z, _RoomMax.z - p.z);
                 float corner = exp(-length(float2(dx, dz)) / _CornerParams.y);
@@ -145,7 +151,8 @@ Shader "Hidden/Storypinner/VolumetricFog"
                     }
                     p += dir * stepLen;
                 }
-                return half4(scattered, transmittance);
+                // the black start screen (SpawnIntro) hides the fog while its up
+                return half4(scattered * (1.0 - _FogHide), lerp(transmittance, 1.0, _FogHide));
             }
             ENDHLSL
         }
