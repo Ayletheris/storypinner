@@ -1,0 +1,47 @@
+{
+  "_help": "Actions in the VR dropdown. count = how many cards come back. {text} = the picked documents (in order, as one chain), {extra} = what you typed. Add your own; restart not needed.",
+  "actions": [
+    {
+      "id": "continue",
+      "label": "Continue text",
+      "count": 1,
+      "use": "end",
+      "prompt": "Continue this story from exactly where it stops. Keep the voice, tense, names and style. Write about 250 words. Do not repeat what is already written.\n\n{text}"
+    },
+    {
+      "id": "paths",
+      "label": "3 paths",
+      "count": 3,
+      "use": "end",
+      "prompt": "Here is a story so far. Write 3 different ways it could go on next, each one clearly different (a quiet one, a surprising one, a darker one). Each is a short continuation of about 120 words in the same voice, plus a 2-5 word title.\n\n{text}"
+    },
+    {
+      "id": "ideas",
+      "label": "Pull ideas",
+      "count": 5,
+      "use": "all",
+      "prompt": "Read this and pull out the 5 strongest ideas, themes or story hooks in it. For each give a short title and 1-2 sentences.\n\n{text}"
+    },
+    {
+      "id": "summary",
+      "label": "Summary",
+      "count": 1,
+      "use": "all",
+      "prompt": "Summarize this in at most 8 short sentences. Keep names and the order of events.\n\n{text}"
+    },
+    {
+      "id": "connect",
+      "label": "Connect these",
+      "count": 3,
+      "use": "all",
+      "prompt": "These pieces are pinned next to each other. Find 3 links between them that a writer could use (a shared theme, a cause and effect, a character who could cross over). Short title and 1-2 sentences each.\n\n{text}"
+    },
+    {
+      "id": "custom",
+      "label": "My prompt",
+      "count": 1,
+      "use": "all",
+      "prompt": "{extra}\n\n{text}"
+    }
+  ]
+}

@@ -350,17 +350,8 @@ namespace Storypinner
                 {
                     if (req.result != UnityWebRequest.Result.Success)
                         yield break;
-                    // with mipmaps + trilinear + aniso, otherwise a big image on a small card
-                    // shimmers and looks grainy on the quest (GetTexture makes no mipmaps)
-                    tex = new Texture2D(2, 2, TextureFormat.RGBA32, true);
-                    if (!tex.LoadImage(req.downloadHandler.data))
-                    {
-                        Destroy(tex);
-                        yield break;
-                    }
-                    tex.wrapMode = TextureWrapMode.Clamp;
-                    tex.filterMode = FilterMode.Trilinear;
-                    tex.anisoLevel = 8;
+                    tex = Http.Picture(req.downloadHandler.data); // with mipmaps (GetTexture makes none)
+                    if (tex == null) yield break;
                     if (textures.Count >= 90) DropUnused(); // ~8 MB each, the quest only has so much memory
                     textures[url] = tex;
                 }
@@ -439,6 +430,17 @@ namespace Storypinner
             }
             lastBase = baseQuery;
             pinsBoard = kind == "ideas" && !string.IsNullOrEmpty(board) ? board : null;
+            Reload(true);
+        }
+
+        // from the details panel: the ring shows these library images instead (a tag, "more like this")
+        public void LoadQuery(string path)
+        {
+            if (Time.time - lastSource < 0.5f) return;
+            lastSource = Time.time;
+            query = baseQuery = path;
+            lastBase = pinsBoard = null;
+            seen.Clear();
             Reload(true);
         }
 

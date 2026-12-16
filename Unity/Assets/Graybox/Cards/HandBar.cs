@@ -11,6 +11,7 @@ namespace Storypinner
     public class HandBar : MonoBehaviour
     {
         public CardBurst burst;
+        public DocCards docs;                // third icon (a page): shows / hides the documents
         public Material material;            // Storypinner/Card
         public float distance = 0.42f;       // how far in front
         public float below = 0.38f;          // how far under your eyes
@@ -38,9 +39,11 @@ namespace Storypinner
         {
             cam = Camera.main;
             panel = MakeQuad("Hand Bar", RoundedRect(256, 96, 44, new Color(0.06f, 0.08f, 0.16f, 0.82f)), 3001,
-                new Vector3(0.2f, 0.075f, 1f)).transform;
-            icons.Add(MakeIcon("local", -0.045f, FolderIcon()));
-            icons.Add(MakeIcon("pinterest", 0.045f, PinterestIcon()));
+                new Vector3(docs != null ? 0.26f : 0.2f, 0.075f, 1f)).transform;
+            float step = docs != null ? 0.07f : 0.045f;
+            icons.Add(MakeIcon("local", -step, FolderIcon()));
+            if (docs != null) icons.Add(MakeIcon("docs", 0f, DocsIcon()));
+            icons.Add(MakeIcon("pinterest", step, PinterestIcon()));
             panel.gameObject.SetActive(false);
         }
 
@@ -82,7 +85,7 @@ namespace Storypinner
 
             foreach (var icon in icons)
             {
-                bool active = icon.source == burst.source;
+                bool active = icon.source == "docs" ? docs.Shown : icon.source == burst.source;
                 float size = (active ? 0.056f : 0.046f) * (1f - 0.15f * icon.pressed);
                 icon.t.localScale = new Vector3(size / panel.localScale.x, size / panel.localScale.y, 1f);
                 // a bit in front of the panel, pushed in a bit when pressed
@@ -131,7 +134,8 @@ namespace Storypinner
             if (touched != null && !wasTouching)
             {
                 touched.pressed = 1f;
-                burst.SetSource(touched.source);
+                if (touched.source == "docs") docs.Toggle();
+                else burst.SetSource(touched.source);
             }
             if (touched != null) wasTouching = true;
             else if (!near) wasTouching = false;
@@ -181,6 +185,11 @@ namespace Storypinner
         // folder: a box with a little tab on top left
         static Texture2D FolderIcon() => CircleIcon(new Color(0.2f, 0.45f, 0.95f),
             (u, v) => Box(u, v, 0.27f, 0.73f, 0.3f, 0.62f) || Box(u, v, 0.27f, 0.47f, 0.62f, 0.69f));
+
+        // page: a white sheet with three text lines on teal
+        static Texture2D DocsIcon() => CircleIcon(new Color(0.05f, 0.55f, 0.55f), (u, v) =>
+            Box(u, v, 0.32f, 0.68f, 0.24f, 0.76f) &&
+            !(u > 0.39f && u < 0.61f && (Mathf.Abs(v - 0.62f) < 0.025f || Mathf.Abs(v - 0.5f) < 0.025f || Mathf.Abs(v - 0.38f) < 0.025f)));
 
         // P: a stick and a ring on the top right
         static Texture2D PinterestIcon() => CircleIcon(new Color(0.9f, 0f, 0.15f), (u, v) =>

@@ -11,7 +11,7 @@ room size is a guess, change it with the constants below.
 night mode version: a huge empty box, 40 x 80 x 14 m, black everywhere except the area
 in front of the window, walls and corners get lost in the dark. its all about the mood: a very big
 window (10 x 6 m) to a night sky with moon and stars, moonlight comes in as beams through the fog,
-and under it theres the desk with monitor and lamp, the file shelf, curtains, a round rug
+and under it theres the desk with monitor and lamp, curtains, a round rug
 and some fairy lights.
 """
 import json
@@ -255,7 +255,7 @@ def export(path, selection):
 def build_kit():
     """every object as its own model with the pivot at the origin, for unity prefabs.
 
-    cards and panels face -y with the pivot in the middle. furniture, shelf and book
+    cards and panels face -y with the pivot in the middle. furniture and book
     have the pivot at the bottom middle. the string is 1 m on z, from the pivot up,
     so it can be stretched with just the scale.
     """
@@ -277,11 +277,6 @@ def build_kit():
     model("Card_Image", [box("a", (0.30, 0.01, 0.225), (0, 0, 0), "Trim", kit),
                          box("b", (0.27, 0.01, 0.195), (0, -0.002, 0), "Card", kit)])
     model("FileCard", [box("a", (0.06, 0.003, 0.04), (0, 0, 0), "Card", kit)])
-    shelf = [box("a", (1.0, 0.35, 1.2), (0, 0, 0.6), "Wood", kit)]
-    for i in range(3):
-        shelf.append(box("d", (0.9, 0.02, 0.15), (0, -0.18, 1.02 - 0.17 * i), "Furniture", kit))
-        shelf.append(box("h", (0.12, 0.02, 0.02), (0, -0.195, 1.02 - 0.17 * i), "Trim", kit))
-    model("FileShelf", shelf)
     model("Book", [box("a", (0.17, 0.24, 0.04), (0, 0, 0.02), "Cover", kit),
                    box("b", (0.16, 0.23, 0.03), (0.006, 0, 0.02), "Card", kit)])
     dropdown = [box("a", (0.25, 0.01, 0.22), (0, 0.006, 0), "UI", kit)]
@@ -354,15 +349,10 @@ def assemble(models):
         length = math.sqrt(dx * dx + dy * dy + dz * dz)
         put("Wire", name, a, (0.0, math.acos(dz / length), math.atan2(dy, dx)), (1.0, 1.0, length))
 
-    # furniture: just the desk and chair under the window and the file shelf next to it (drawers face south),
-    # the rest stays empty, no cards on the walls
+    # furniture: just the desk and chair under the window, the rest stays empty, no cards on the walls.
+    # no file shelf any more: your files open from your wrist (WristMenu + FileExplorer in Unity)
     put("Desk", "Desk", (DESK_X, ROOM_D - 0.36, 0))
     put("Chair", "Chair", (DESK_X, ROOM_D - 1.0, 0), (0, 0, half_turn))
-    shelf_x = DESK_X + 2.4
-    put("FileShelf", "FileShelf", (shelf_x, ROOM_D - 0.175, 0))
-    for i in range(4):  # cards lying on the shelf
-        put("FileCard", f"FileCard_{i + 1}", (shelf_x - 0.3 + 0.11 * i, ROOM_D - 0.2 - 0.04 * (i % 2), 1.2015),
-            (math.pi / 2, 0, 0))
 
     # the book on the desk, one card floating next to the rug
     put("Book", "Book", (DESK_X - 0.55, ROOM_D - 0.38, 0.75))

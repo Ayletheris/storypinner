@@ -1,0 +1,19 @@
+name: storypinner
+services:
+  server:
+    build: .
+    restart: unless-stopped
+    # only this pc (and the quest through adb reverse or tailscale serve), not the whole network
+    ports:
+      - "127.0.0.1:3490:3490"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      # your documents (.txt .md .pdf); new notes and AI answers are written into its Notes folder
+      - ${LIBRARY:-./library}:/library
+      # dropdown actions, edit them without a rebuild
+      - ./prompts.json:/app/prompts.json:ro
+      - storypinner-cache:/cache
+volumes:
+  storypinner-cache:

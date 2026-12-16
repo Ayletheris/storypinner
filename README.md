@@ -73,9 +73,21 @@ Prezentare finala: drumurile multiple, prompturile mele, descrierea si tagurile,
   - `Assets/Graybox/Rendering/` - ceata volumetrica cu razele lunii (oprita pe Quest)
   - `Assets/Graybox/Editor/QuestBuild.cs` - face APK-ul (`-executeMethod Storypinner.EditorTools.QuestBuild.Build`); `StripSimulator.cs` scoate XR Device Simulator din build
   - `Assets/Scenes/Graybox.unity` - aceeasi camera, dintr-un singur FBX (Storypinner > Build Graybox Scene)
-  - `Assets/Graybox/` - camera exportata din Blender (`Graybox.fbx`), modelele separate cu pivotul in origine (`Models/`: carduri, raft, carte, dropdown, bule de taguri, butonul +, fir, mobila), materialele URP si scriptul care face scena (meniul Storypinner > Build Graybox Scene)
+  - `Assets/Graybox/` - camera exportata din Blender (`Graybox.fbx`), modelele separate cu pivotul in origine (`Models/`: carduri, carte, dropdown, bule de taguri, butonul +, fir, mobila), materialele URP si scriptul care face scena (meniul Storypinner > Build Graybox Scene)
 - `Blender/graybox.py` - camera, doar cutii, cilindri, conuri si sfere la scara reala; `blender -b -P Blender/graybox.py` reface `graybox.blend` (tot + modelele pe un rand), `room.blend` (camera mobilata cu instante ale modelelor), `Graybox.fbx`, `Models/`, `RoomShell.fbx` si `layout.json`
 - `docs/` - storyboard-ul si sursa documentului de la Tema 5
+- `Server/` - serverul propriu al aplicatiei (Node, in Docker): documentele (.txt .md .pdf dintr-un folder), impartirea in scene, notitele noi si apelurile catre model (orice API in stil OpenAI: DeepSeek, OpenRouter sau un model local). Actiunile din dropdown sunt in `Server/prompts.json`
+  - pornire: `cd Server`, copiezi `.env.example` in `.env` si pui cheia, apoi `docker compose up -d --build`; merge pe `http://127.0.0.1:3490`
+  - teste: `npm test` (in `Server/`)
+  - `/api/files/recent` (fisierele schimbate ultimele), `/api/files/search?q=a,b` (documentele despre niste cuvinte sau taguri)
+  - folderul cu documente (`LIBRARY` in `.env`, acum `E:\Obsidian\Storypinner`) e si vault de Obsidian. Camera 3D e scrisa in `Room.canvas` (JSON Canvas): camera desfacuta ca un cilindru in jurul locului de start (stanga-dreapta = unghiul, sus-jos = inaltimea). Il deschizi in Obsidian sau in whiteboard-ul Soft Shape; ce muti acolo se muta si in VR, si invers
+- `Unity/Assets/Graybox/Docs/WristMenu.cs` + `FileExplorer.cs` - te uiti la incheietura stanga si o intorci cu interiorul spre tine, apare un buton; il atingi cu aratatorul drept si se deschid fisierele (Tab in editor). Trei taburi: Drawers (folderele ca sertare colorate, cu cate fisiere au, + New drawer; inlocuiesc raftul), Files (ca un Explorer: foldere, New note) si Recent (ce s-a schimbat ultimul). Pe un fisier: Add to room, Read, Delete (in .trash). Ce se schimba pe PC apare singur (sync la 2 s)
+- `Unity/Assets/Graybox/Docs/DocCards.cs` - documentele ca si carduri: iconita cu pagina din bara de jos (D in editor) le arata, pinch scurt sau tap = dropdown (Read, Scenes, Draw a wire, Add to chain, actiunile AI)
+  - Draw a wire: din card pleaca un fir care urmeaza raza mainii; pinch sau tap pe alt card si firul ramane legat (inca o data pe aceeasi pereche = il dezlegi, Cut wires le taie pe toate). Firele sunt linii si in `Room.canvas`, iar liniile trase in Obsidian intre carduri vin inapoi ca fire
+  - 3 paths: trei ramuri ies din card ca un evantai; Follow this path o pastreaza pe una (celelalte pleaca din camera, notitele raman pe PC) si pune cardul si drumul in lant, ca Continue text sa mearga mai departe de acolo
+  - Scenes: cartea e intinsa in camera ca un drum, pe un cerc in jurul tau la distanta cardului, 12 scene pe rand, fiecare legata de cea dinainte; in Read ai Prev scene / Next scene
+- `Unity/Assets/Graybox/Docs/BookReader.cs` - cartile: un pdf in camera arata ca un teanc de foi cu prima pagina deasupra; tap pe el si teancul se deschide intr-o carte in fata ta: capitolele in stanga (din cuprinsul pdf-ului, altfel din paginile care incep cu "Capitolul 3", altfel cate 10 pagini; la .md/.txt din titluri), pagina adevarata in dreapta. Tap pe jumatatea dreapta / stanga a paginii sau swipe = pagina urmatoare / inapoi, Text = pagina ca text, A- A+ = mai mica / mai mare, Cards = capitolele ca si carduri in jurul tau, Menu = meniul cardului. Tine minte pagina la care ai ramas
+- `Unity/Assets/Graybox/Cards/CardDetails.cs` - la imaginile din inel: tagurile ca bule (tap = inelul arata imaginile cu tagul acela si fisierele tale despre el) si butonul + (More like this = imagini asemanatoare: CLIP, altfel taguri comune; plus fisierele tale despre imagine, tap = cardul intra in camera)
 - serverul de pe PC (Node) se bazeaza pe hub-ul meu Soft Shape: fisiere, indexare CLIP, taguri JoyTag/WD14, apeluri catre model
 
 ## Progres saptamanal
@@ -110,3 +122,18 @@ Prezentare finala: drumurile multiple, prompturile mele, descrierea si tagurile,
 - Inelul de carduri: biblioteca de pe PC si board-urile de pe Pinterest, live, prin serverul Soft Shape; cardurile lasate in aer se salveaza; detalii si salvare pe board
 - APK pe Quest 2, conectat la PC prin Tailscale: pozitia capului citita direct, simulatorul scos din build (le lua mainile), flick-uri si pinch-uri accidentale reduse, imagini cu mipmaps si rezolutie mai mare, pumn dupa flick = undo
 - Prezentarea partiala in `docs/Storypinner_v5.pptx`
+
+### Saptamana 6
+
+- Serverul propriu in Docker (`Server/`): citeste .txt, .md si .pdf (pdftotext), deseneaza paginile de pdf, taie textul in scene, salveaza notite si cheama modelul AI
+- In VR: cardurile de documente, cu dropdown la tap (Read, Scenes, Add to chain, Continue text, 3 paths, Pull ideas, Summary, Connect these); raspunsurile apar ca si carduri noi legate cu un fir si se salveaza ca notite
+
+### Saptamana 7
+
+- Pe incheietura: interiorul incheieturii stangi spre tine + tap cu aratatorul drept deschide fisierele: sertarele (folderele de pe PC), un Explorer si fisierele recente. Raftul cu sertare din camera a fost scos
+- Sync in ambele sensuri cu folderul de pe PC, care e si vault de Obsidian; camera 3D e scrisa in `Room.canvas` (2D), se vede si se poate muta in Obsidian si in whiteboard-ul Soft Shape
+- Fire trase cu mana intre carduri, cele 3 drumuri ca ramuri cu Follow this path, cartea ca drum de scene in jurul tau
+- La imagini: tagurile ca bule, butonul + cu imagini asemanatoare (Soft Shape, `/api/storypinner/similar`) si fisierele tale legate de imagine
+- Cartile: pdf-ul ca teanc de foi, se deschide intr-un cititor cu capitolele extrase singure (`/api/docs/<id>/chapters`) si paginile adevarate
+- Ramuri: dupa "Follow this path" meniul ramane deschis pe drumul ales (Continue text, 3 paths din nou); ideile isi pastreaza titlul si "PATH 2 / 3" dupa ce se salveaza ca note
+- Inspiration images (meniul unui text): serverul scrie 3 descrieri de poze din text (`POST /api/inspire`, fara AI: cuvintele principale), Soft Shape le cauta in pozele tale cu modelul CLIP local + taguri si alege un set variat (MMR, `/api/storypinner/inspire`). Pozele apar in evantai langa card: Keep in room (salvata in `Inspiration/`, `POST /api/inspire/keep`), More like this, Not this one; Clear pictures pe card

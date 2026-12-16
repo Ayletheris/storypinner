@@ -2,3 +2,8 @@
 docs/*.pptx
 docs/slides_pics/
 docs/softshape_api_brief.md
+
+# server: key, cache, notes written by the app
+Server/.env
+Server/.cache/
+Server/library/Notes/

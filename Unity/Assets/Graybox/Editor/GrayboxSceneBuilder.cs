@@ -312,6 +312,43 @@ namespace Storypinner.EditorTools
             boards.bar = bar;
             boards.material = mat;
             boards.textMaterial = burst.labelMaterial;
+
+            // documents from the storypinner server (Server/), see Docs/DocCards.cs
+            var docs = new GameObject("Doc Cards").AddComponent<Storypinner.DocCards>();
+            docs.cardMaterial = mat;
+            docs.lineMaterial = ray.lineMaterial;
+            var textShader = Shader.Find("Storypinner/Text");
+            if (textShader != null)
+            {
+                const string textPath = "Assets/Graybox/Docs/Text.mat";
+                var textMat = AssetDatabase.LoadAssetAtPath<Material>(textPath);
+                if (textMat == null)
+                {
+                    textMat = new Material(textShader);
+                    AssetDatabase.CreateAsset(textMat, textPath);
+                }
+                textMat.shader = textShader;
+                EditorUtility.SetDirty(textMat);
+                docs.textMaterial = textMat;
+            }
+            bar.docs = docs;
+            details.docs = docs; // the + on an image card suggests your files
+
+            // reading a pdf / a long text in front of you, see Docs/BookReader.cs
+            var book = new GameObject("Book Reader").AddComponent<Storypinner.BookReader>();
+            book.docs = docs;
+            book.material = mat;
+            book.textMaterial = docs.textMaterial;
+            docs.book = book;
+
+            // the file explorer on your wrist, see Docs/FileExplorer.cs and Docs/WristMenu.cs
+            var explorer = new GameObject("File Explorer").AddComponent<Storypinner.FileExplorer>();
+            explorer.docs = docs;
+            explorer.material = mat;
+            explorer.textMaterial = docs.textMaterial;
+            var wrist = new GameObject("Wrist Menu").AddComponent<Storypinner.WristMenu>();
+            wrist.explorer = explorer;
+            wrist.material = mat;
         }
 
         static void AddPoint(string name, Vector3 pos, Color color, float intensity, float range, bool shadows)
